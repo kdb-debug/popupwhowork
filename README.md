@@ -19,7 +19,7 @@
 
 ## 화면
 
-- `/login` 로그인 · `/me` 내 기록 · `/me/request` 수정 요청
+- `/setup` 첫 본사 계정 만들기(1회) · `/login` 로그인 · `/me` 내 기록 · `/me/request` 수정 요청
 - `/tablet` 태블릿 QR 화면 (처음엔 등록 코드 입력)
 - `/c` QR 스캔 진입 → `/punch` 출퇴근 확인
 - `/admin` 오늘 현황 · `/admin/records` 기록(지도·수정) · `/admin/schedules` 주간 스케줄 · `/admin/requests` 수정 요청 · `/admin/staff` 직원 · `/admin/stores` 매장·태블릿 · `/admin/export` 엑셀
@@ -87,6 +87,11 @@ npm run test:e2e   # 브라우저 전체 흐름 (dev 서버와 로컬 Supabase �
 - **카카오 개발자**: 앱 생성 → JavaScript 키 → 플랫폼에 운영 도메인 등록
 
 ### 4. 첫 본사 계정
+
+Vercel 환경변수 `SETUP_SECRET` 에 비밀번호를 넣고 배포한 뒤 `https://<도메인>/setup` 에서 만듭니다.
+계정이 하나라도 생기면 `/setup` 은 자동으로 닫힙니다. 끝나면 `SETUP_SECRET` 을 지워도 됩니다.
+
+스크립트로 만들 수도 있습니다.
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run create-user -- 010-1234-5678 홍길동 hq
