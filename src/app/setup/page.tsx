@@ -3,6 +3,8 @@ import { adminDb } from '@/lib/supabase/admin';
 import SetupForm from './setup-form';
 
 export const metadata = { title: '초기 설정' };
+// 요청 때마다 계정 수를 확인한다 (빌드 시점에 정적으로 굳으면 설정 후에도 화면이 닫히지 않음)
+export const dynamic = 'force-dynamic';
 
 export default async function SetupPage() {
   const enabled = !!process.env.SETUP_SECRET;
