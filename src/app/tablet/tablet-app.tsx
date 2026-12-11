@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { buildScanUrl, secondsLeft, QR_PERIOD_S } from '@/lib/qr';
+import { buildScanUrl, secondsLeft, formatLeft, QR_PERIOD_S } from '@/lib/qr';
 
 interface Config {
   tabletId: string;
@@ -79,7 +79,7 @@ function QrDisplay({ config, onRevoked, onUpdate }: { config: Config; onRevoked:
   const [online, setOnline] = useState(true);
   const origin = window.location.origin;
 
-  // 1초마다 화면 갱신 (QR 은 30초 경계에서 바뀐다)
+  // 1초마다 화면 갱신 (QR 은 3분 경계에서 바뀐다)
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -158,7 +158,7 @@ function QrDisplay({ config, onRevoked, onUpdate }: { config: Config; onRevoked:
         <div className="h-1.5 overflow-hidden rounded-full bg-white/20">
           <div className="h-full bg-sand transition-all duration-1000 ease-linear" style={{ width: `${(left / QR_PERIOD_S) * 100}%` }} />
         </div>
-        <p className="mt-2 text-center text-sm text-white/70">휴대폰 카메라로 찍으세요 · {left}초 후 바뀜</p>
+        <p className="mt-2 text-center text-sm text-white/70">휴대폰 카메라로 찍으세요 · {formatLeft(left)} 후 바뀜</p>
       </div>
       <p className={`text-xs ${online ? 'text-white/40' : 'text-yellow'}`}>
         {online ? '연결됨' : '인터넷 연결 끊김 — QR 은 계속 사용할 수 있습니다'}
