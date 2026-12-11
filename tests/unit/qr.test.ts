@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { makeTotp, buildScanUrl, windowOf } from '@/lib/qr';
+import { makeTotp, buildScanUrl, windowOf, formatLeft, QR_PERIOD_S } from '@/lib/qr';
 import { deriveTabletSecret, verifyScanCode, signTicket, readTicket } from '@/lib/qr-server';
 
 const secret = deriveTabletSecret('tablet-1', 1);
-const T0 = Date.UTC(2026, 10, 8, 1, 0, 5); // 창 시작 5초 뒤
+// 3분 창이 시작된 지 5초 뒤
+const W0 = Math.floor(Date.UTC(2026, 10, 8, 1, 0, 0) / 1000 / QR_PERIOD_S) * QR_PERIOD_S * 1000;
+const T0 = W0 + 5_000;
+const NEXT = W0 + QR_PERIOD_S * 1000; // 다음 창 시작
 
 describe('QR 코드', () => {
   it('태블릿별, 버전별로 비밀키가 다르다', () => {
@@ -16,14 +19,36 @@ describe('QR 코드', () => {
     expect(verifyScanCode(secret, code, T0)).toEqual({ ok: true, window: windowOf(T0) });
   });
 
-  it('직전 창 코드(최대 약 60초)는 통과', () => {
+  it('같은 3분 창 안에서는 통과', () => {
     const code = makeTotp(secret).generate({ timestamp: T0 });
-    expect(verifyScanCode(secret, code, T0 + 30_000).ok).toBe(true);
+    expect(verifyScanCode(secret, code, NEXT - 1_000).ok).toBe(true);
   });
 
-  it('2창 이전(60초 이상 지난) 코드는 거부 — QR 사진 전달 차단', () => {
+  it('창이 바뀐 뒤 60초 안에는 직전 QR 도 통과', () => {
     const code = makeTotp(secret).generate({ timestamp: T0 });
-    expect(verifyScanCode(secret, code, T0 + 61_000)).toEqual({ ok: false, reason: 'invalid_or_expired' });
+    expect(verifyScanCode(secret, code, NEXT + 30_000).ok).toBe(true);
+  });
+
+  it('창이 바뀐 뒤 60초가 지나면 직전 QR 거부 — QR 사진 전달 차단', () => {
+    const code = makeTotp(secret).generate({ timestamp: T0 });
+    expect(verifyScanCode(secret, code, NEXT + 70_000)).toEqual({ ok: false, reason: 'invalid_or_expired' });
+  });
+
+  it('2창 이전 코드는 거부', () => {
+    const code = makeTotp(secret).generate({ timestamp: T0 });
+    expect(verifyScanCode(secret, code, NEXT + QR_PERIOD_S * 1000 + 5_000).ok).toBe(false);
+  });
+
+  it('태블릿 시계가 빠르면 창 끝 60초 안에서만 다음 창 코드 통과', () => {
+    const early = makeTotp(secret).generate({ timestamp: NEXT + 1_000 });
+    expect(verifyScanCode(secret, early, NEXT - 30_000).ok).toBe(true);
+    expect(verifyScanCode(secret, early, NEXT - 90_000).ok).toBe(false);
+  });
+
+  it('남은 시간 표시', () => {
+    expect(formatLeft(180)).toBe('3분');
+    expect(formatLeft(150)).toBe('2분 30초');
+    expect(formatLeft(45)).toBe('45초');
   });
 
   it('다른 태블릿 비밀키로 만든 코드는 거부', () => {

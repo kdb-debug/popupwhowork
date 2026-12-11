@@ -65,7 +65,7 @@ test('출퇴근 전체 흐름', async ({ browser }) => {
   await expect(b.getByTestId('punch-result')).toContainText('위치 불일치');
   await b.screenshot({ path: `${SHOTS}/4-phone-outside.png` });
 
-  // ── 5. 같은 QR 로 A 가 다시 찍으면 중복 처리 차단 (같은 30초 창)
+  // ── 5. 같은 QR 로 A 가 다시 찍으면 중복 처리 차단 (같은 3분 창)
   await a.goto(qrUrl1);
   if (a.url().endsWith('/punch')) {
     await a.getByRole('button', { name: /확인/ }).click();
@@ -73,7 +73,7 @@ test('출퇴근 전체 흐름', async ({ browser }) => {
   }
 
   // ── 6. QR 이 바뀐 뒤 A 퇴근
-  await expect.poll(async () => qr.getAttribute('data-url'), { timeout: 35_000 }).not.toBe(qrUrl1);
+  await expect.poll(async () => qr.getAttribute('data-url'), { timeout: 200_000 }).not.toBe(qrUrl1);
   const qrUrl2 = (await qr.getAttribute('data-url'))!;
   await a.goto(qrUrl2);
   await expect(a.getByText('강남점 퇴근')).toBeVisible();

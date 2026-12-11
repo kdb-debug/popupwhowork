@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { makeTotp, windowOf, QR_PERIOD_S } from './qr';
+import { makeTotp, windowOf, QR_PERIOD_S, QR_GRACE_S } from './qr';
 
 function masterKey(): string {
   const k = process.env.QR_MASTER_KEY;
@@ -15,11 +15,18 @@ export function deriveTabletSecret(tabletId: string, version: number): string {
 
 export type ScanVerify = { ok: true; window: number } | { ok: false; reason: 'bad_format' | 'invalid_or_expired' };
 
-/** QR 코드 검증. 현재 창과 직전 창만 허용 (최대 약 60초). 태블릿 시계가 조금 빠른 경우를 위해 다음 창도 허용. */
+/**
+ * QR 코드 검증. 현재 창(3분)은 통과.
+ * 직전 창은 새 창이 시작된 뒤 QR_GRACE_S(60초) 동안만 받는다 → 코드 하나는 최대 약 4분 유효.
+ * 태블릿 시계가 조금 빠른 경우를 위해, 현재 창이 끝나기 QR_GRACE_S 전부터는 다음 창 코드도 받는다.
+ */
 export function verifyScanCode(secretHex: string, code: string, nowMs: number): ScanVerify {
   if (!/^\d{8}$/.test(code)) return { ok: false, reason: 'bad_format' };
   const delta = makeTotp(secretHex).validate({ token: code, timestamp: nowMs, window: 1 });
   if (delta === null) return { ok: false, reason: 'invalid_or_expired' };
+  const intoWindowS = Math.floor(nowMs / 1000) % QR_PERIOD_S;
+  if (delta === -1 && intoWindowS >= QR_GRACE_S) return { ok: false, reason: 'invalid_or_expired' };
+  if (delta === 1 && QR_PERIOD_S - intoWindowS > QR_GRACE_S) return { ok: false, reason: 'invalid_or_expired' };
   return { ok: true, window: windowOf(nowMs) + delta };
 }
 
