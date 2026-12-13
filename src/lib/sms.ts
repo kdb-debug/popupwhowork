@@ -2,6 +2,18 @@ import 'server-only';
 import { adminDb } from './supabase/admin';
 import { toLocalPhone } from './phone';
 
+/** 문자 업체에 넘길 국내 번호 형식: 숫자만, 82로 시작하면 0으로 (예: '+82 10-1234-5678 ' → '01012345678') */
+export function toSmsNumber(input: string): string {
+  const digits = (input ?? '').replace(/\D/g, '');
+  return digits.startsWith('82') ? '0' + digits.slice(2) : digits;
+}
+
+/** 긴 라이브러리 오류는 끝부분(실제 원인)만 남긴다 */
+function shortError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  return msg.length > 400 ? '…' + msg.slice(-400) : msg;
+}
+
 export type SmsKind = 'otp' | 'missing_out' | 'request' | 'suspicious' | 'tablet_offline' | 'request_result';
 
 /**
@@ -9,22 +21,24 @@ export type SmsKind = 'otp' | 'missing_out' | 'request' | 'suspicious' | 'tablet
  * 인증번호 본문은 DB에 저장하지 않는다.
  */
 export async function sendSms(toStored: string, text: string, kind: SmsKind): Promise<boolean> {
-  const provider = process.env.SMS_PROVIDER ?? 'console';
-  const to = toLocalPhone(toStored);
+  const provider = (process.env.SMS_PROVIDER ?? 'console').trim();
+  const to = toSmsNumber(toLocalPhone(toStored));
   let status = 'sent';
   let error: string | null = null;
   try {
     if (provider === 'solapi') {
       const { SolapiMessageService } = await import('solapi');
-      const svc = new SolapiMessageService(process.env.SOLAPI_API_KEY!, process.env.SOLAPI_API_SECRET!);
-      await svc.send({ to, from: process.env.SOLAPI_SENDER!, text });
+      const from = toSmsNumber(process.env.SOLAPI_SENDER ?? '');
+      if (!from) throw new Error('SOLAPI_SENDER(발신번호)가 설정되지 않았습니다');
+      const svc = new SolapiMessageService((process.env.SOLAPI_API_KEY ?? '').trim(), (process.env.SOLAPI_API_SECRET ?? '').trim());
+      await svc.send({ to, from, text });
     } else {
       status = 'dry_run';
       console.log(`[SMS:${kind}] → ${to}: ${text}`);
     }
   } catch (e) {
     status = 'failed';
-    error = e instanceof Error ? e.message : String(e);
+    error = shortError(e);
     console.error('[SMS] 발송 실패', error);
   }
   await adminDb()
