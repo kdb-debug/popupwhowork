@@ -83,7 +83,8 @@ npm run test:e2e   # 브라우저 전체 흐름 (dev 서버와 로컬 Supabase �
 
 ### 3. 외부 서비스
 
-- **솔라피**: 가입 → API 키 발급 → **발신번호 사전등록**(서류 심사)
+- **문자(네이버 클라우드 SENS)**: 가입 → SENS 프로젝트 생성(Service ID) → 발신번호 등록 → 인증키 발급 → Vercel 에 `NCP_ACCESS_KEY`, `NCP_SECRET_KEY`, `NCP_SENS_SERVICE_ID`, `NCP_SENS_SENDER`, `SMS_PROVIDER=sens`
+  - 솔라피는 API 키에 허용 IP 등록이 필수인데 Vercel 서버는 IP 가 고정되지 않아, 고정 IP 없이 쓰기 어렵습니다.
 - **카카오 개발자**: 앱 생성 → JavaScript 키 → 플랫폼에 운영 도메인 등록
 
 ### 4. 첫 본사 계정
