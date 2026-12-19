@@ -1,5 +1,5 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { browserClient } from '@/lib/supabase/client';
 import { normalizePhone } from '@/lib/phone';
@@ -18,6 +18,9 @@ function readSavedPhone(): string {
 function subscribeNothing() {
   return () => {};
 }
+
+/** 안드로이드 Chrome 의 문자 인증번호 자동 입력(WebOTP). 문자 마지막 줄 '@도메인 #번호' 를 읽는다. */
+type OtpRequest = CredentialRequestOptions & { otp: { transport: string[] } };
 
 function writeSavedPhone(value: string | null) {
   try {
@@ -42,6 +45,8 @@ export default function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remember, setRemember] = useState(true);
+  // 자동 입력과 직접 입력이 겹쳐도 확인은 한 번만 보낸다
+  const verifying = useRef(false);
 
   const stored = normalizePhone(phone);
 
@@ -64,12 +69,14 @@ export default function LoginForm() {
     setStep('code');
   }
 
-  async function verify(e: React.FormEvent) {
-    e.preventDefault();
+  async function verifyCode(token: string) {
+    if (verifying.current) return;
+    verifying.current = true;
     setBusy(true);
     setError(null);
-    const { error } = await browserClient().auth.verifyOtp({ phone: `+${stored}`, token: code.trim(), type: 'sms' });
+    const { error } = await browserClient().auth.verifyOtp({ phone: `+${stored}`, token, type: 'sms' });
     if (error) {
+      verifying.current = false;
       setBusy(false);
       return setError('인증번호가 맞지 않거나 만료됐습니다.');
     }
@@ -81,6 +88,7 @@ export default function LoginForm() {
     const body = await res.json();
     if (!res.ok) {
       await browserClient().auth.signOut();
+      verifying.current = false;
       setBusy(false);
       return setError(body.error ?? '로그인할 수 없습니다.');
     }
@@ -88,6 +96,38 @@ export default function LoginForm() {
     router.replace(next && next.startsWith('/') ? next : body.home);
     router.refresh();
   }
+
+  function verify(e: React.FormEvent) {
+    e.preventDefault();
+    void verifyCode(code);
+  }
+
+  // 6자리가 다 들어오면(키보드 위 추천 번호·붙여넣기 포함) 바로 확인한다
+  function changeCode(value: string) {
+    const digits = value.replace(/\D/g, '').slice(0, 6);
+    setCode(digits);
+    if (digits.length === 6) void verifyCode(digits);
+  }
+
+  // 안드로이드 Chrome: 문자가 오면 '허용' 한 번으로 인증번호를 채우고 바로 확인한다
+  const onOtpReceived = useEffectEvent((otp: string) => {
+    setCode(otp);
+    void verifyCode(otp);
+  });
+  useEffect(() => {
+    if (step !== 'code' || !('OTPCredential' in window)) return;
+    const ac = new AbortController();
+    navigator.credentials
+      .get({ otp: { transport: ['sms'] }, signal: ac.signal } as OtpRequest)
+      .then((cred) => {
+        const otp = (cred as { code?: string } | null)?.code;
+        if (otp && /^\d{6}$/.test(otp)) onOtpReceived(otp);
+      })
+      .catch(() => {
+        /* 거부했거나 시간이 지나면 직접 입력하면 된다 */
+      });
+    return () => ac.abort();
+  }, [step]);
 
   return step === 'phone' ? (
     <form onSubmit={requestCode} className="space-y-3">
@@ -119,7 +159,7 @@ export default function LoginForm() {
         autoComplete="one-time-code"
         maxLength={6}
         value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+        onChange={(e) => changeCode(e.target.value)}
         autoFocus
         aria-label="인증번호"
       />

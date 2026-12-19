@@ -6,7 +6,7 @@ const page = await browser.newPage();
 const errors = [];
 page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && errors.push(`${page.url()} :: ${m.text().slice(0, 300)}`));
 page.on('pageerror', (e) => errors.push(`${page.url()} :: PAGEERROR ${e.message}`));
-await page.goto('http://localhost:3000/login');
+await page.goto('http://localhost:3000/login?mode=admin');
 const t0 = new Date(Date.now() - 2000);
 await page.getByLabel('휴대폰 번호').fill('010-0000-0001');
 await page.getByRole('button', { name: '인증번호 받기' }).click();
@@ -16,8 +16,7 @@ for (let i = 0; i < 20 && !code; i++) {
   code = data?.[0]?.body?.match(/\d{6}/)?.[0];
   if (!code) await new Promise((r) => setTimeout(r, 500));
 }
-await page.getByLabel('인증번호').fill(code);
-await page.getByRole('button', { name: '로그인' }).click();
+await page.getByLabel('인증번호').fill(code); // 6자리면 자동 확인
 await page.waitForURL(/admin/);
 for (const p of ['/admin', '/admin/records', '/admin/schedules', '/admin/requests', '/admin/staff', '/admin/stores', '/admin/export', '/me']) {
   await page.goto('http://localhost:3000' + p);
