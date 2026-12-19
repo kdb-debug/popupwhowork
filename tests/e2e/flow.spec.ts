@@ -22,6 +22,12 @@ test('출퇴근 전체 흐름', async ({ browser }) => {
   // ── 1. 본사 관리자 로그인 → 강남점 태블릿 등록 코드
   const hqCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const hq = await hqCtx.newPage();
+  // 일반 로그인은 관리자 번호라도 직원 화면으로 간다
+  await login(hq, '010-0000-0001');
+  await expect(hq).toHaveURL(/\/me$/);
+  // 하단 '관리자 로그인'으로 다시 들어가면 관리자 화면
+  await hq.context().clearCookies();
+  await hq.goto('/login?mode=admin');
   await login(hq, '010-0000-0001');
   await expect(hq).toHaveURL(/\/admin$/);
   await hq.goto('/admin/stores');
