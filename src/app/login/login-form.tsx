@@ -1,18 +1,46 @@
 'use client';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { browserClient } from '@/lib/supabase/client';
 import { normalizePhone } from '@/lib/phone';
+
+// 이 휴대폰(브라우저)에만 저장한다. 서버로는 보내지 않는다.
+const SAVED_PHONE_KEY = 'savedPhone';
+
+function readSavedPhone(): string {
+  try {
+    return localStorage.getItem(SAVED_PHONE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function subscribeNothing() {
+  return () => {};
+}
+
+function writeSavedPhone(value: string | null) {
+  try {
+    if (value) localStorage.setItem(SAVED_PHONE_KEY, value);
+    else localStorage.removeItem(SAVED_PHONE_KEY);
+  } catch {
+    /* 저장소를 쓸 수 없는 브라우저(사생활 보호 모드 등)는 무시 */
+  }
+}
 
 export default function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get('next');
-  const [phone, setPhone] = useState('');
+  // 입력하기 전에는 이 휴대폰에 저장된 번호를 보여준다(서버 렌더 때는 빈 값).
+  const savedPhone = useSyncExternalStore(subscribeNothing, readSavedPhone, () => '');
+  const [typedPhone, setPhone] = useState<string | null>(null);
+  const phone = typedPhone ?? savedPhone;
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [remember, setRemember] = useState(true);
 
   const stored = normalizePhone(phone);
 
@@ -51,6 +79,7 @@ export default function LoginForm() {
       setBusy(false);
       return setError(body.error ?? '로그인할 수 없습니다.');
     }
+    writeSavedPhone(remember ? phone.trim() : null);
     router.replace(next && next.startsWith('/') ? next : body.home);
     router.refresh();
   }
@@ -67,6 +96,10 @@ export default function LoginForm() {
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
       />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="h-4 w-4" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+        이 휴대폰에 번호 저장하기
+      </label>
       {error && <p className="text-sm text-red">{error}</p>}
       <button className="btn-primary w-full py-3" disabled={busy || !phone}>
         {busy ? '보내는 중…' : '인증번호 받기'}
