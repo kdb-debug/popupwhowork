@@ -72,6 +72,18 @@ test('출퇴근 전체 흐름', async ({ browser }) => {
   await expect(b.getByTestId('punch-result')).toContainText('위치 불일치');
   await b.screenshot({ path: `${SHOTS}/4-phone-outside.png` });
 
+  // ── 4-1. 위치 권한이 없는 직원: 안내가 뜨고 출근 버튼이 막힌다 (기록 안 됨)
+  const c = await phone(browser);
+  await c.goto(qrUrl1);
+  await login(c, '010-2000-0003');
+  if (c.url().endsWith('/punch')) {
+    await expect(c.getByTestId('geo-required')).toBeVisible();
+    await expect(c.getByRole('button', { name: '출근 확인' })).toBeDisabled();
+    // 화면을 건너뛰고 API 를 직접 불러도 위치 없이는 거절
+    const r = await c.request.post('/api/attendance/punch', { data: {} });
+    expect(r.status()).toBe(400);
+  }
+
   // ── 5. 같은 QR 로 A 가 다시 찍으면 중복 처리 차단 (같은 3분 창)
   await a.goto(qrUrl1);
   if (a.url().endsWith('/punch')) {
