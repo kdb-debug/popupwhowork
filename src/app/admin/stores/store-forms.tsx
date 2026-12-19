@@ -1,6 +1,6 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { saveStore, createPairingCode, setTabletActive, rotateTabletSecret } from '../actions';
+import { saveStore, setTabletActive, rotateTabletSecret } from '../actions';
 
 type Store = { id: string; name: string; address: string | null; lat: number; lng: number; radius_m: number; late_grace_min: number };
 
@@ -49,37 +49,6 @@ export function StoreForm({ store }: { store: Store | null }) {
         {msg && <span className="text-sm">{msg}</span>}
       </div>
     </form>
-  );
-}
-
-export function PairingButton({ storeId }: { storeId: string }) {
-  const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  return (
-    <div className="flex items-center gap-2">
-      {code && (
-        <span className="rounded-lg bg-yellow px-3 py-1.5 font-mono text-xl font-bold tracking-widest" data-testid="pairing-code">
-          {code.code}
-        </span>
-      )}
-      {code && <span className="text-xs text-muted">{code.expiresAt}까지</span>}
-      <button
-        className="btn-primary btn-sm"
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const label = prompt('태블릿 이름 (예: 카운터)', '카운터') ?? '';
-            const r = await createPairingCode(storeId, label);
-            if (r.error) setErr(r.error);
-            else setCode(r.data as { code: string; expiresAt: string });
-          })
-        }
-      >
-        등록 코드 만들기
-      </button>
-      {err && <span className="text-xs text-red">{err}</span>}
-    </div>
   );
 }
 

@@ -2,10 +2,11 @@ import { requireAdmin, storeScope } from '@/lib/auth';
 import { loadStores } from '@/lib/data';
 import { adminDb } from '@/lib/supabase/admin';
 import { kstDate, kstTime } from '@/lib/time';
-import { StoreForm, PairingButton, TabletActions } from './store-forms';
+import { StoreForm, TabletActions } from './store-forms';
 
 export default async function StoresPage() {
   const me = await requireAdmin();
+  const pairingCode = (process.env.TABLET_PAIRING_CODE ?? '').trim();
   const stores = await loadStores(storeScope(me));
   const { data: tablets } = await adminDb()
     .from('tablets')
@@ -20,7 +21,9 @@ export default async function StoresPage() {
         <p className="font-semibold">태블릿 설치 방법</p>
         <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-muted">
           <li>태블릿 Chrome 에서 <b>이 사이트 주소/tablet</b> 을 엽니다.</li>
-          <li>아래 &lsquo;등록 코드 만들기&rsquo;로 받은 6자리 코드를 입력합니다. (10분 유효)</li>
+          <li>
+            등록 코드 {pairingCode ? <b className="rounded bg-yellow px-1.5 font-mono text-brown">{pairingCode}</b> : <b>(미설정: Vercel 환경변수 TABLET_PAIRING_CODE)</b>} 를 입력하고 매장을 고릅니다. 모든 매장 공통입니다.
+          </li>
           <li>Chrome 메뉴 → &lsquo;홈 화면에 추가&rsquo;로 전체화면으로 띄우고, 설정에서 &lsquo;앱 고정&rsquo;과 &lsquo;충전 중 화면 켜짐 유지&rsquo;를 켭니다.</li>
         </ol>
       </div>
@@ -28,7 +31,6 @@ export default async function StoresPage() {
         <section key={s.id} className="card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">{s.name}</h2>
-            <PairingButton storeId={s.id} />
           </div>
           <div className="overflow-x-auto">
             <table className="table">

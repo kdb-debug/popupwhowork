@@ -31,18 +31,19 @@ test('출퇴근 전체 흐름', async ({ browser }) => {
   await login(hq, '010-0000-0001');
   await expect(hq).toHaveURL(/\/admin$/);
   await hq.goto('/admin/stores');
-  hq.once('dialog', (d) => d.accept('카운터'));
-  const gangnam = hq.locator('section', { has: hq.getByRole('heading', { name: '강남점' }) });
-  await gangnam.getByRole('button', { name: '등록 코드 만들기' }).click();
-  const pairCode = (await gangnam.getByTestId('pairing-code').textContent())!.trim();
-  expect(pairCode).toMatch(/^\d{6}$/);
+  const pairCode = process.env.TABLET_PAIRING_CODE!;
+  await expect(hq.getByText(pairCode, { exact: true })).toBeVisible();
 
-  // ── 2. 태블릿: 코드 입력 → QR 표시
+  // ── 2. 태블릿: 공통 코드 입력 → 매장 선택 → QR 표시
   const tabCtx = await browser.newContext({ viewport: { width: 800, height: 1280 } });
   const tablet = await tabCtx.newPage();
   await tablet.goto('/tablet');
+  await tablet.getByLabel('등록 코드').fill('0000');
+  await tablet.getByRole('button', { name: '등록' }).click();
+  await expect(tablet.getByText('등록 코드가 맞지 않습니다')).toBeVisible();
   await tablet.getByLabel('등록 코드').fill(pairCode);
   await tablet.getByRole('button', { name: '등록' }).click();
+  await tablet.getByRole('button', { name: '강남점' }).click();
   await expect(tablet.getByText('강남점')).toBeVisible();
   const qr = tablet.getByTestId('qr');
   await expect(qr).toHaveAttribute('data-url', /\/c\?t=.+&c=\d{8}$/);
