@@ -83,7 +83,10 @@ npm run test:e2e   # 브라우저 전체 흐름 (dev 서버와 로컬 Supabase �
 
 ### 3. 외부 서비스
 
-- **솔라피**: 가입 → API 키 발급 → **발신번호 사전등록**(서류 심사)
+- **문자(네이버 클라우드 SENS)**: 가입 → SENS 프로젝트 생성(Service ID) → 발신번호 등록 → 인증키 발급 → Vercel 에 `NCP_ACCESS_KEY`, `NCP_SECRET_KEY`, `NCP_SENS_SERVICE_ID`, `NCP_SENS_SENDER`, `SMS_PROVIDER=sens`
+- **문자(솔라피 + 고정 IP 중계, `SMS_PROVIDER=relay`)**: 솔라피 키는 허용 IP 등록이 필수인데 Vercel 은 IP 가 고정되지 않습니다.
+  서울 Lightsail 고정 IP 서버의 Caddy 가 `X-Relay-Token` 헤더가 맞는 요청만 `api.solapi.com` 으로 넘깁니다.
+  Vercel 에 `RELAY_URL`(https://…sslip.io), `RELAY_TOKEN`, `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`, `SOLAPI_SENDER` 를 넣고, 솔라피 허용 IP 에 서버 고정 IP 를 등록합니다.
 - **카카오 개발자**: 앱 생성 → JavaScript 키 → 플랫폼에 운영 도메인 등록
 
 ### 4. 첫 본사 계정
