@@ -38,37 +38,57 @@ export default function TabletApp() {
 
 function PairForm({ onPaired }: { onPaired: (c: Config) => void }) {
   const [code, setCode] = useState('');
+  const [stores, setStores] = useState<{ id: string; name: string }[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function pair(storeId?: string) {
     setBusy(true);
     setError(null);
-    const res = await fetch('/api/tablet/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
-    const body = await res.json();
+    const res = await fetch('/api/tablet/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, storeId }) });
+    const body = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setError(body.error ?? '등록하지 못했습니다');
+    if (body.stores) return setStores(body.stores);
     onPaired({ tabletId: body.tabletId, token: body.token, secret: body.secret, storeName: body.storeName });
   }
   return (
     <main className="flex flex-1 items-center justify-center bg-brown p-6">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-white p-6">
-        <h1 className="mb-1 text-xl font-bold">태블릿 등록</h1>
-        <p className="mb-5 text-sm text-muted">관리자 화면 → 매장·태블릿에서 받은 6자리 코드를 입력하세요.</p>
-        <input
-          className="input mb-3 text-center text-3xl tracking-[0.4em]"
-          inputMode="numeric"
-          maxLength={6}
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-          aria-label="등록 코드"
-          autoFocus
-        />
-        {error && <p className="mb-3 text-sm text-red">{error}</p>}
-        <button className="btn-primary w-full py-3" disabled={busy || code.length !== 6}>
-          등록
-        </button>
-      </form>
+      {stores ? (
+        <div className="w-full max-w-sm rounded-2xl bg-white p-6">
+          <h1 className="mb-1 text-xl font-bold">매장 선택</h1>
+          <p className="mb-5 text-sm text-muted">이 태블릿을 둘 매장을 고르세요.</p>
+          <div className="space-y-2">
+            {stores.map((s) => (
+              <button key={s.id} className="btn-primary w-full py-3" disabled={busy} onClick={() => pair(s.id)}>
+                {s.name}
+              </button>
+            ))}
+            {stores.length === 0 && <p className="text-sm text-muted">등록된 매장이 없습니다. 관리자 화면에서 매장을 먼저 추가하세요.</p>}
+          </div>
+          {error && <p className="mt-3 text-sm text-red">{error}</p>}
+          <button className="mt-4 w-full text-sm text-muted underline underline-offset-4" onClick={() => { setStores(null); setCode(''); }}>
+            코드 다시 입력
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); pair(); }} className="w-full max-w-sm rounded-2xl bg-white p-6">
+          <h1 className="mb-1 text-xl font-bold">태블릿 등록</h1>
+          <p className="mb-5 text-sm text-muted">관리자에게 받은 등록 코드를 입력하세요.</p>
+          <input
+            className="input mb-3 text-center text-3xl tracking-[0.4em]"
+            inputMode="numeric"
+            maxLength={8}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            aria-label="등록 코드"
+            autoFocus
+          />
+          {error && <p className="mb-3 text-sm text-red">{error}</p>}
+          <button className="btn-primary w-full py-3" disabled={busy || code.length < 4}>
+            등록
+          </button>
+        </form>
+      )}
     </main>
   );
 }

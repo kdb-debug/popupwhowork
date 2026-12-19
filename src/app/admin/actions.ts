@@ -4,10 +4,8 @@ import { z } from 'zod';
 import { apiProfile, audit, canManageStore, type Profile } from '@/lib/auth';
 import { adminDb } from '@/lib/supabase/admin';
 import { normalizePhone } from '@/lib/phone';
-import { randomInt } from 'node:crypto';
-import { sha256 } from '@/lib/qr-server';
 import { sendSms } from '@/lib/sms';
-import { kstToDate, addDays, kstTime } from '@/lib/time';
+import { kstToDate, addDays } from '@/lib/time';
 
 export type ActionResult = { ok?: boolean; error?: string; data?: unknown };
 
@@ -323,24 +321,6 @@ export async function saveStore(id: string | null, input: z.infer<typeof StoreIn
     }
     revalidatePath('/admin', 'layout');
     return { ok: true };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-/** 태블릿 등록 코드 발급 (6자리, 10분) */
-export async function createPairingCode(storeId: string, label: string): Promise<ActionResult> {
-  try {
-    const me = await admin();
-    if (!canManageStore(me, storeId)) throw new Error('권한이 없습니다');
-    const code = String(randomInt(100000, 1000000));
-    const expires = new Date(Date.now() + 10 * 60_000);
-    const { error } = await adminDb()
-      .from('tablet_pairing_codes')
-      .insert({ code_hash: sha256(code), store_id: storeId, label: label.trim() || null, created_by: me.id, expires_at: expires.toISOString() });
-    if (error) throw new Error('코드를 만들지 못했습니다. 다시 시도하세요');
-    await audit(me.id, 'tablet.pairing_code', { table: 'stores', id: storeId }, null, { label });
-    return { ok: true, data: { code, expiresAt: kstTime(expires) } };
   } catch (e) {
     return fail(e);
   }
