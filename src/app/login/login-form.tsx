@@ -32,6 +32,7 @@ export default function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get('next');
+  const adminMode = params.get('mode') === 'admin';
   // 입력하기 전에는 이 휴대폰에 저장된 번호를 보여준다(서버 렌더 때는 빈 값).
   const savedPhone = useSyncExternalStore(subscribeNothing, readSavedPhone, () => '');
   const [typedPhone, setPhone] = useState<string | null>(null);
@@ -72,7 +73,11 @@ export default function LoginForm() {
       setBusy(false);
       return setError('인증번호가 맞지 않거나 만료됐습니다.');
     }
-    const res = await fetch('/api/auth/after-login', { method: 'POST' });
+    const res = await fetch('/api/auth/after-login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: adminMode ? 'admin' : 'staff' }),
+    });
     const body = await res.json();
     if (!res.ok) {
       await browserClient().auth.signOut();

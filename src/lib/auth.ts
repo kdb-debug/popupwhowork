@@ -38,7 +38,8 @@ export async function requireProfile(next?: string): Promise<Profile> {
 
 /** 관리자(본사·점장)만 */
 export async function requireAdmin(): Promise<Profile> {
-  const p = await requireProfile('/admin');
+  const p = await currentProfile();
+  if (!p) redirect('/login?mode=admin');
   if (p.role === 'staff') redirect('/me');
   return p;
 }
