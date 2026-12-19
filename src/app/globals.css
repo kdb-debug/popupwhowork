@@ -80,3 +80,30 @@ body {
   .table th { @apply border-b border-line bg-sand-soft px-3 py-2 text-left text-xs font-semibold whitespace-nowrap text-muted; }
   .table td { @apply border-b border-line px-3 py-2 align-top; }
 }
+
+/* 메뉴를 누르고 다음 화면을 기다리는 동안 보이는 노란 줄 (100ms 안에 넘어가면 보이지 않음) */
+.link-pending {
+  position: absolute;
+  left: 0.625rem;
+  right: 0.625rem;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--yellow);
+  opacity: 0;
+  pointer-events: none;
+}
+.link-pending.is-pending {
+  animation-name: link-pending-in, link-pending-pulse;
+  animation-duration: 200ms, 1s;
+  animation-delay: 100ms, 300ms;
+  animation-timing-function: ease, ease-in-out;
+  animation-iteration-count: 1, infinite;
+  animation-fill-mode: forwards, none;
+}
+@keyframes link-pending-in {
+  to { opacity: 1; }
+}
+@keyframes link-pending-pulse {
+  50% { opacity: 0.4; }
+}

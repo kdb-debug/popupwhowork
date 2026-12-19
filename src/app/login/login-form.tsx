@@ -93,8 +93,8 @@ export default function LoginForm() {
       return setError(body.error ?? '로그인할 수 없습니다.');
     }
     writeSavedPhone(remember ? phone.trim() : null);
+    // 이동하는 화면은 서버에서 새로 그려지므로 refresh 는 하지 않는다(같은 화면을 두 번 그리지 않게)
     router.replace(next && next.startsWith('/') ? next : body.home);
-    router.refresh();
   }
 
   function verify(e: React.FormEvent) {

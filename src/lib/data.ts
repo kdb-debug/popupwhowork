@@ -64,19 +64,24 @@ export async function loadRecords(opts: {
   now?: Date;
 }): Promise<{ records: DayRecord[]; profiles: ProfileRow[]; stores: StoreRow[]; events: EventRow[] }> {
   const db = adminDb();
-  const stores = await loadStores(null);
   const scopeIds = opts.scope;
   const fromTs = `${addDays(opts.from, -1)}T00:00:00+09:00`;
   const toTs = `${addDays(opts.to, 1)}T00:00:00+09:00`;
 
-  let profiles = await loadProfiles(null, true);
   let evq = db.from('attendance_events').select('*').gte('occurred_at', fromTs).lt('occurred_at', toTs).order('occurred_at');
   let scq = db.from('schedules').select('*').gte('work_date', opts.from).lt('work_date', opts.to);
   if (opts.userIds) {
     evq = evq.in('user_id', opts.userIds);
     scq = scq.in('user_id', opts.userIds);
   }
-  const [{ data: evData }, { data: scData }] = await Promise.all([evq, scq]);
+  // 서로 상관없는 조회 4개는 한 번에 보낸다
+  const [stores, allProfiles, { data: evData }, { data: scData }] = await Promise.all([
+    loadStores(null),
+    loadProfiles(null, true),
+    evq,
+    scq,
+  ]);
+  let profiles = allProfiles;
   let events = (evData ?? []) as EventRow[];
   let schedules = (scData ?? []) as Schedule[];
 
