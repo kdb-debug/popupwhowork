@@ -19,7 +19,7 @@ function shortError(e: unknown): string {
 export type SmsKind = 'otp' | 'missing_out' | 'request' | 'suspicious' | 'tablet_offline' | 'request_result';
 
 /**
- * 문자 발송. SMS_PROVIDER: relay(고정 IP 중계 → 솔라피) | sens(네이버 클라우드) | solapi | console.
+ * 문자 발송. SMS_PROVIDER: relay(Lightsail 고정 IP 경유 솔라피) | sens(네이버 클라우드) | solapi | console.
  * console 이면 실제로 보내지 않고 서버 로그에만 남긴다(개발용).
  * 인증번호 본문은 DB에 저장하지 않는다.
  */
@@ -30,7 +30,7 @@ export async function sendSms(toStored: string, text: string, kind: SmsKind): Pr
   let error: string | null = null;
   try {
     if (provider === 'relay') {
-      await sendViaRelay(to, text);
+      await sendViaRelay(to, toSmsNumber(process.env.SOLAPI_SENDER ?? ''), text);
     } else if (provider === 'sens') {
       await sendSens(sensConfigFromEnv(), to, text);
     } else if (provider === 'solapi') {

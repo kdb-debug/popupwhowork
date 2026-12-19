@@ -1,28 +1,53 @@
 import 'server-only';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 
-// 고정 IP 중계 서버(Google Cloud Run → 솔라피)로 문자를 넘긴다.
-// 서명 규칙은 relay/sign.mjs 와 같아야 한다.
+// 솔라피 키는 허용 IP 등록이 필수인데 Vercel 은 고정 IP가 없다.
+// 그래서 서울 Lightsail 고정 IP 서버(Caddy)를 거쳐 api.solapi.com 으로 보낸다.
+// Caddy 는 X-Relay-Token 이 맞을 때만 솔라피로 그대로 넘기고(헤더는 지움), 아니면 403.
 
-/** hex(HMAC-SHA256(secret, `${ts}.${body}`)) */
-export function relaySignature(secret: string, ts: string, body: string): string {
-  return createHmac('sha256', secret).update(`${ts}.${body}`).digest('hex');
+/** 솔라피 API 인증 헤더: HMAC-SHA256(secret, date + salt) hex */
+export function solapiAuthHeader(apiKey: string, apiSecret: string, date: string, salt: string): string {
+  const signature = createHmac('sha256', apiSecret).update(date + salt).digest('hex');
+  return `HMAC-SHA256 apiKey=${apiKey}, date=${date}, salt=${salt}, signature=${signature}`;
 }
 
-export async function sendViaRelay(to: string, text: string): Promise<void> {
-  const url = (process.env.RELAY_URL ?? '').trim().replace(/\/+$/, '');
-  const secret = (process.env.RELAY_SECRET ?? '').trim();
-  if (!url || !secret) throw new Error('중계 설정 누락: RELAY_URL, RELAY_SECRET');
-  const body = JSON.stringify({ to, text });
-  const ts = String(Date.now());
-  const res = await fetch(`${url}/send`, {
+interface SendManyResponse {
+  failedMessageList?: { to?: string; statusCode?: string; statusMessage?: string }[];
+  groupInfo?: { count?: { total?: number; registeredFailed?: number } };
+  errorCode?: string;
+  errorMessage?: string;
+}
+
+export async function sendViaRelay(to: string, from: string, text: string): Promise<void> {
+  const env = (k: string) => (process.env[k] ?? '').trim();
+  const url = env('RELAY_URL').replace(/\/+$/, '');
+  const token = env('RELAY_TOKEN');
+  const apiKey = env('SOLAPI_API_KEY');
+  const apiSecret = env('SOLAPI_API_SECRET');
+  const missing = Object.entries({ RELAY_URL: url, RELAY_TOKEN: token, SOLAPI_API_KEY: apiKey, SOLAPI_API_SECRET: apiSecret, SOLAPI_SENDER: from })
+    .filter(([, v]) => !v)
+    .map(([k]) => k);
+  if (missing.length) throw new Error(`중계 설정 누락: ${missing.join(', ')}`);
+
+  const salt = randomBytes(16).toString('hex');
+  const res = await fetch(`${url}/messages/v4/send-many/detail`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-relay-ts': ts, 'x-relay-signature': relaySignature(secret, ts, body) },
-    body,
+    headers: {
+      'content-type': 'application/json',
+      authorization: solapiAuthHeader(apiKey, apiSecret, new Date().toISOString(), salt),
+      'x-relay-token': token,
+    },
+    body: JSON.stringify({ messages: [{ to, from, text }] }),
     signal: AbortSignal.timeout(15000),
   });
-  if (!res.ok) {
-    const detail = (await res.text().catch(() => '')).slice(0, 400);
-    throw new Error(`중계 ${res.status}: ${detail}`);
+  const raw = await res.text();
+  if (res.status === 403 && !raw) throw new Error('중계 서버가 거절함(403): RELAY_TOKEN 확인');
+  let data: SendManyResponse = {};
+  try { data = JSON.parse(raw); } catch { /* 본문이 JSON 이 아님 */ }
+  if (!res.ok) throw new Error(`솔라피 ${res.status}: ${data.errorCode ?? ''} ${data.errorMessage ?? raw.slice(0, 300)}`.trim());
+  const failed = data.failedMessageList ?? [];
+  if (failed.length > 0) {
+    const f = failed[0];
+    throw new Error(`솔라피 접수 실패: ${f.statusCode ?? ''} ${f.statusMessage ?? ''}`.trim());
   }
 }

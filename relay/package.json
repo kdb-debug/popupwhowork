@@ -1,9 +1,0 @@
-{
-  "name": "sms-relay",
-  "private": true,
-  "type": "module",
-  "main": "server.mjs",
-  "scripts": { "start": "node server.mjs" },
-  "engines": { "node": ">=22" },
-  "dependencies": { "solapi": "^6.1.0" }
-}
