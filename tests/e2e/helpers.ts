@@ -29,7 +29,7 @@ export async function login(page: Page, phone: string) {
   await page.getByLabel('휴대폰 번호').fill(phone);
   await page.getByRole('button', { name: '인증번호 받기' }).click();
   const code = await latestOtp(stored, t0);
+  // 6자리를 채우면 자동으로 확인된다 (로그인 버튼을 누르지 않아도 됨)
   await page.getByLabel('인증번호').fill(code);
-  await page.getByRole('button', { name: '로그인' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
 }
