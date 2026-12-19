@@ -23,6 +23,10 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return Response.json({ error: '잘못된 요청입니다.' }, { status: 400 });
   const pos = parsed.data;
+  // 위치 없이는 기록하지 않는다 (대리 출근 방지)
+  if (pos.lat == null || pos.lng == null) {
+    return Response.json({ error: '위치를 확인해야 출퇴근할 수 있습니다. 휴대폰 위치를 켜고 다시 시도해 주세요.' }, { status: 400 });
+  }
 
   const jar = await cookies();
   const now = new Date();
