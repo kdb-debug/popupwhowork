@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LinkPending } from './link-pending';
 
 export function AppHeader({ name, links }: { name: string; links?: { href: string; label: string }[] }) {
   return (
@@ -9,8 +10,9 @@ export function AppHeader({ name, links }: { name: string; links?: { href: strin
         </Link>
         <nav className="flex flex-1 gap-1 overflow-x-auto text-sm">
           {links?.map((l) => (
-            <Link key={l.href} href={l.href} className="rounded-md px-2.5 py-1 whitespace-nowrap text-white/80 hover:bg-white/10 hover:text-white">
+            <Link key={l.href} href={l.href} className="relative rounded-md px-2.5 py-1 whitespace-nowrap text-white/80 hover:bg-white/10 hover:text-white">
               {l.label}
+              <LinkPending />
             </Link>
           ))}
         </nav>

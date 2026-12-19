@@ -12,13 +12,15 @@ export default async function MePage({ searchParams }: PageProps<'/me'>) {
   const today = kstDate(new Date());
   const ym = typeof sp.m === 'string' && /^\d{4}-\d{2}$/.test(sp.m) ? sp.m : today.slice(0, 7);
   const { from, to } = monthRange(ym);
-  const { records, stores } = await loadRecords({ from, to, scope: null, userIds: [profile.id] });
-  const { data: requests } = await adminDb()
-    .from('correction_requests')
-    .select('id, work_date, type, requested_at, reason, status, reject_reason')
-    .eq('user_id', profile.id)
-    .order('created_at', { ascending: false })
-    .limit(10);
+  const [{ records, stores }, { data: requests }] = await Promise.all([
+    loadRecords({ from, to, scope: null, userIds: [profile.id] }),
+    adminDb()
+      .from('correction_requests')
+      .select('id, work_date, type, requested_at, reason, status, reject_reason')
+      .eq('user_id', profile.id)
+      .order('created_at', { ascending: false })
+      .limit(10),
+  ]);
 
   const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? '';
   const todayRec = records.find((r) => r.date === today);

@@ -23,8 +23,10 @@ export default async function PunchPage({ searchParams }: PageProps<'/punch'>) {
   const ticket = currentTicket((await cookies()).get(SCAN_COOKIE)?.value);
   if (!ticket) return <Message text={ERRORS.no_ticket} />;
 
-  const { data: store } = await adminDb().from('stores').select('name').eq('id', ticket.storeId).single();
-  const type = await decidePunchType(profile.id);
+  const [{ data: store }, type] = await Promise.all([
+    adminDb().from('stores').select('name').eq('id', ticket.storeId).single(),
+    decidePunchType(profile.id),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-sm flex-1 px-5 py-10">

@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { authClient } from './supabase/server';
 import { adminDb } from './supabase/admin';
@@ -14,21 +15,25 @@ export interface Profile {
   active: boolean;
 }
 
-/** 현재 로그인한 직원 프로필 (없거나 비활성이면 null) */
-export async function currentProfile(): Promise<Profile | null> {
+/**
+ * 현재 로그인한 직원 프로필 (없거나 비활성이면 null).
+ * 한 요청 안에서는 한 번만 조회한다(관리자 layout 과 page 가 같이 쓴다).
+ * 토큰은 getClaims 로 확인한다. 비대칭 서명키면 인증 서버를 다시 부르지 않는다.
+ * 비활성 직원은 profiles.active 로 막는다.
+ */
+export const currentProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await authClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (!userId) return null;
   const { data } = await adminDb()
     .from('profiles')
     .select('id, phone, name, role, store_id, active')
-    .eq('id', user.id)
+    .eq('id', userId)
     .maybeSingle();
   if (!data || !data.active) return null;
   return data as Profile;
-}
+});
 
 export async function requireProfile(next?: string): Promise<Profile> {
   const p = await currentProfile();

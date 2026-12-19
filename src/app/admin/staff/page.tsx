@@ -12,12 +12,9 @@ export default async function StaffPage({ searchParams }: PageProps<'/admin/staf
   const sp = await searchParams;
   const showLeft = sp.left === '1';
   const scope = storeScope(me);
-  const stores = await loadStores(scope);
-  let people = await loadProfiles(scope, showLeft);
-  if (me.role === 'hq') {
-    const hq = (await loadProfiles(null, showLeft)).filter((p) => p.role === 'hq');
-    people = [...hq, ...people.filter((p) => p.role !== 'hq')];
-  }
+  const [stores, all] = await Promise.all([loadStores(scope), loadProfiles(scope, showLeft)]);
+  // 본사는 전체를 보므로(scope 없음) 같은 목록에서 본사 직원만 맨 위로 올린다
+  let people = me.role === 'hq' ? [...all.filter((p) => p.role === 'hq'), ...all.filter((p) => p.role !== 'hq')] : all;
   if (showLeft) people = people.filter((p) => !p.active);
   const ids = people.map((p) => p.id);
   const { data: devices } = await adminDb().from('devices').select('user_id, ua_summary, last_seen_at').in('user_id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);

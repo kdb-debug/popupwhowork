@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { after } from 'next/server';
 import { z } from 'zod';
 import { apiProfile } from '@/lib/auth';
 import { adminDb } from '@/lib/supabase/admin';
@@ -34,34 +35,34 @@ export async function POST(req: Request) {
   if (!ticket) return Response.json({ error: 'QR 을 다시 찍어 주세요. (스캔 후 5분이 지났습니다)' }, { status: 400 });
 
   const db = adminDb();
-  const [{ data: tablet }, { data: store }] = await Promise.all([
+  const today = kstDate(now);
+  const { deviceId, ua, ip } = await readDevice();
+  // 읽기만 하는 조회는 한 번에 보낸다 (서버 왕복 줄이기)
+  const [{ data: tablet }, { data: store }, type, { data: others }, { data: sc }] = await Promise.all([
     db.from('tablets').select('id, active').eq('id', ticket.tabletId).maybeSingle(),
     db.from('stores').select('id, name, lat, lng, radius_m').eq('id', ticket.storeId).single(),
+    decidePunchType(profile.id, now),
+    // 오늘 다른 직원이 같은 기기로 찍었는지
+    deviceId
+      ? db.from('attendance_events').select('user_id').eq('device_id', deviceId).neq('user_id', profile.id).gte('occurred_at', `${today}T00:00:00+09:00`).limit(1)
+      : Promise.resolve({ data: [] as { user_id: string }[] }),
+    // 스케줄 대비 (출근일 때만 판정에 쓴다)
+    db.from('schedules').select('store_id').eq('user_id', profile.id).eq('work_date', today).maybeSingle(),
   ]);
   if (!tablet?.active || !store) return Response.json({ error: '사용이 중지된 태블릿입니다.' }, { status: 400 });
 
-  const type = await decidePunchType(profile.id, now);
   const geo = judgeGeo({ lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy }, store);
-  const { deviceId, ua, ip } = await readDevice();
   const flags: string[] = [];
 
   // 기기 확인: 새 기기 / 오늘 다른 직원이 같은 기기로 찍었는지
   if (deviceId) {
     const { isNew } = await touchDevice(profile.id, deviceId, ua);
     if (isNew) flags.push('new_device');
-    const { data: others } = await db
-      .from('attendance_events')
-      .select('user_id')
-      .eq('device_id', deviceId)
-      .neq('user_id', profile.id)
-      .gte('occurred_at', `${kstDate(now)}T00:00:00+09:00`)
-      .limit(1);
     if (others && others.length > 0) flags.push('shared_device');
   }
 
   // 스케줄 대비: 출근일 때만 확인
   if (type === 'in') {
-    const { data: sc } = await db.from('schedules').select('store_id').eq('user_id', profile.id).eq('work_date', kstDate(now)).maybeSingle();
     if (!sc) flags.push('no_schedule');
     else if (sc.store_id !== store.id) flags.push('other_store');
   }
@@ -91,11 +92,17 @@ export async function POST(req: Request) {
   }
   jar.delete(SCAN_COOKIE);
 
-  // 점장 알림 (직원·종류별 하루 한 번)
+  // 점장 알림 (직원·종류별 하루 한 번). 문자 발송은 기다리지 않고 응답 뒤에 처리한다.
   const who = `${profile.name}님 ${store.name} ${type === 'in' ? '출근' : '퇴근'} ${kstTime(now)}`;
-  if (geo.status === 'outside') await alertManagers(store.id, `geo:${profile.id}`, `[근태] 위치 불일치: ${who} (매장에서 ${geo.distance}m)`);
-  if (flags.includes('shared_device')) await alertManagers(store.id, `shared:${profile.id}`, `[근태] 한 기기 여러 명: ${who}`);
-  else if (flags.includes('new_device')) await alertManagers(store.id, `newdev:${profile.id}`, `[근태] 새 기기 사용: ${who}`);
+  after(async () => {
+    try {
+      if (geo.status === 'outside') await alertManagers(store.id, `geo:${profile.id}`, `[근태] 위치 불일치: ${who} (매장에서 ${geo.distance}m)`);
+      if (flags.includes('shared_device')) await alertManagers(store.id, `shared:${profile.id}`, `[근태] 한 기기 여러 명: ${who}`);
+      else if (flags.includes('new_device')) await alertManagers(store.id, `newdev:${profile.id}`, `[근태] 새 기기 사용: ${who}`);
+    } catch (e) {
+      console.error('[punch] 점장 알림 실패', e);
+    }
+  });
 
   return Response.json({
     type,
