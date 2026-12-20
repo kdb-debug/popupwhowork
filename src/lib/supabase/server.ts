@@ -1,11 +1,13 @@
 import 'server-only';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { supabasePublic } from './env';
 
 /** 로그인 세션(쿠키)용 클라이언트. 인증 확인에만 쓰고 데이터는 adminDb 로 읽는다. */
 export async function authClient() {
   const cookieStore = await cookies();
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  const { url, key } = supabasePublic();
+  return createServerClient(url, key, {
     cookies: {
       getAll() {
         return cookieStore.getAll();

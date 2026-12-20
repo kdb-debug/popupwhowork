@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { loginRedirectFor } from '@/lib/login-gate';
+import { supabasePublic } from '@/lib/supabase/env';
 
 export const DEVICE_COOKIE = 'did';
 
@@ -8,7 +9,8 @@ export const DEVICE_COOKIE = 'did';
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  const { url, key } = supabasePublic();
+  const supabase = createServerClient(url, key, {
     cookies: {
       getAll() {
         return request.cookies.getAll();

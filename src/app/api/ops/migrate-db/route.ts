@@ -2,6 +2,7 @@ import type { Client } from 'pg';
 import { z } from 'zod';
 import { ACTIONS, bearerMatchesHash, cronBlocked, destructiveBlocked, refFromApiUrl, refFromDbUrl, safeError } from '@/lib/migrate/plan';
 import { applySchema, connect, copyAll, cronStart, cronStop, prepareTarget, verifyAll } from '@/lib/migrate/run';
+import { supabasePublic } from '@/lib/supabase/env';
 
 /**
  * 임시: 근태 DB 이전(시드니 → 서울). 접속 주소는 Vercel 환경변수에만 있고 응답에는 표 이름과 개수만 나간다.
@@ -13,6 +14,15 @@ import { applySchema, connect, copyAll, cronStart, cronStop, prepareTarget, veri
 export const maxDuration = 60;
 
 const Body = z.object({ action: z.enum(ACTIONS) });
+
+/** 앱이 지금 쓰는 Supabase 주소. 직접 넣은 값이 있으면 그쪽이다. */
+function appUrl() {
+  try {
+    return supabasePublic().url;
+  } catch {
+    return undefined;
+  }
+}
 
 export async function POST(req: Request) {
   const hash = process.env.MIGRATE_SECRET_SHA256;
@@ -29,7 +39,7 @@ export async function POST(req: Request) {
   ];
   const sources = candidates.filter((s): s is [string, string] => !!s[1]);
   const refs = {
-    app: refFromApiUrl(process.env.NEXT_PUBLIC_SUPABASE_URL),
+    app: refFromApiUrl(appUrl()),
     source: refFromDbUrl(sources[0]?.[1]),
     target: refFromDbUrl(targetUrl),
   };
