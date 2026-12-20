@@ -1,7 +1,6 @@
-import { timingSafeEqual } from 'node:crypto';
 import type { Client } from 'pg';
 import { z } from 'zod';
-import { ACTIONS, cronBlocked, destructiveBlocked, refFromApiUrl, refFromDbUrl, safeError } from '@/lib/migrate/plan';
+import { ACTIONS, bearerMatchesHash, cronBlocked, destructiveBlocked, refFromApiUrl, refFromDbUrl, safeError } from '@/lib/migrate/plan';
 import { applySchema, connect, copyAll, cronStart, cronStop, prepareTarget, verifyAll } from '@/lib/migrate/run';
 
 /**
@@ -9,21 +8,16 @@ import { applySchema, connect, copyAll, cronStart, cronStop, prepareTarget, veri
  * - 원본: 지금 앱이 쓰는 DB (Supabase 연동의 POSTGRES_URL_NON_POOLING, 안 되면 POSTGRES_URL)
  * - 대상: SEOUL_DATABASE_URL
  * 대상을 비우는 작업(schema·copy)은 앱이 아직 원본을 쓰는 동안에만 된다. 이전이 끝나면 이 파일을 지운다.
+ * 호출: Authorization: Bearer <키>. Vercel 에는 키의 SHA-256 만 MIGRATE_SECRET_SHA256 으로 둔다.
  */
 export const maxDuration = 60;
-
-function authorized(req: Request) {
-  const want = process.env.MIGRATE_SECRET ?? '';
-  const got = Buffer.from(req.headers.get('authorization') ?? '');
-  const expected = Buffer.from(`Bearer ${want}`);
-  return want.length >= 32 && got.length === expected.length && timingSafeEqual(got, expected);
-}
 
 const Body = z.object({ action: z.enum(ACTIONS) });
 
 export async function POST(req: Request) {
-  if (!process.env.MIGRATE_SECRET) return new Response('not found', { status: 404 });
-  if (!authorized(req)) return new Response('unauthorized', { status: 401 });
+  const hash = process.env.MIGRATE_SECRET_SHA256;
+  if (!hash) return new Response('not found', { status: 404 });
+  if (!bearerMatchesHash(req.headers.get('authorization'), hash)) return new Response('unauthorized', { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return Response.json({ error: `action: ${ACTIONS.join(' | ')}` }, { status: 400 });
   const { action } = parsed.data;

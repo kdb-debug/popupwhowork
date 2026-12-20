@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   TABLES,
+  bearerMatchesHash,
   cronBlocked,
   destructiveBlocked,
   fingerprintSql,
@@ -89,5 +91,25 @@ describe('SQL 만들기', () => {
   });
   it('오류 문구에서 접속 주소를 가린다', () => {
     expect(safeError(new Error('connect failed postgres://postgres.abc:secret@host:5432/db now'))).toBe('connect failed [주소] now');
+  });
+});
+
+describe('bearerMatchesHash', () => {
+  const key = 'k'.repeat(40);
+  const hash = createHash('sha256').update(key).digest('hex');
+  it('맞는 키만 통과', () => {
+    expect(bearerMatchesHash(`Bearer ${key}`, hash)).toBe(true);
+    expect(bearerMatchesHash(`Bearer ${'x'.repeat(40)}`, hash)).toBe(false);
+    expect(bearerMatchesHash(key, hash)).toBe(false);
+    expect(bearerMatchesHash(null, hash)).toBe(false);
+  });
+  it('짧은 키는 해시가 맞아도 거부', () => {
+    const short = 'short-key';
+    expect(bearerMatchesHash(`Bearer ${short}`, createHash('sha256').update(short).digest('hex'))).toBe(false);
+  });
+  it('해시가 없거나 형식이 틀리면 거부', () => {
+    expect(bearerMatchesHash(`Bearer ${key}`, undefined)).toBe(false);
+    expect(bearerMatchesHash(`Bearer ${key}`, hash.toUpperCase())).toBe(false);
+    expect(bearerMatchesHash(`Bearer ${key}`, hash.slice(0, 62))).toBe(false);
   });
 });

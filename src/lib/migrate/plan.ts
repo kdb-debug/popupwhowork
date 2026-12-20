@@ -2,6 +2,7 @@
  * DB 이전(시드니 → 서울)용 순수 함수. 접속과 실행은 run.ts 가 한다.
  * 이전이 끝나면 이 폴더와 /api/ops/migrate-db 를 함께 지운다.
  */
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 export const ACTIONS = ['schema', 'copy', 'verify', 'cron-stop-source', 'cron-start-target', 'cron-rollback'] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -114,4 +115,15 @@ export function fingerprintSql(schema: string, table: string, columns: string[])
 export function safeError(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   return msg.replace(/postgres(?:ql)?:\/\/\S+/gi, '[주소]').slice(0, 300);
+}
+
+/**
+ * 키 자체는 Vercel 에 두지 않고 SHA-256 해시(16진수 64자)만 둔다.
+ * 해시가 새어도 키를 알 수 없고, 키는 32자 이상이어야 한다.
+ */
+export function bearerMatchesHash(authorization: string | null | undefined, hashHex: string | undefined): boolean {
+  if (!hashHex || !/^[0-9a-f]{64}$/.test(hashHex)) return false;
+  const m = /^Bearer (\S{32,})$/.exec(authorization ?? '');
+  if (!m) return false;
+  return timingSafeEqual(createHash('sha256').update(m[1]).digest(), Buffer.from(hashHex, 'hex'));
 }
